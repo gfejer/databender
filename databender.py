@@ -476,31 +476,13 @@ class databender:
         self.btn_save.configure(text="Save as...", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
         self.progress_var.set(0)
 
-    def process(self, save=False):
-        if self.btn_save.cget("text") == "Stop":
-            self.stop_processing = True
-            return
-
-        if not self.image_path:
-            messagebox.showwarning("Notice", "Please upload a file first!")
-            return
- 
-        if self.var_min_block_size.get() > self.var_max_block_size.get():
-            messagebox.showerror("Error", "Min Size cannot be larger than Max Size!")
-            return
-
-        try:
-            roi_w = int(self.var_roi_w.get()) if self.var_roi_w.get() else 200
-            roi_h = int(self.var_roi_h.get()) if self.var_roi_h.get() else 200
-        except ValueError:
-            roi_w, ad_h = 200, 200
-
-        config = {
+    def build_config(self):
+        return {
             "roi_mode": self.var_roi_mode.get(),
             "roi_x": self.var_roi_x.get(),
             "roi_y": self.var_roi_y.get(),
-            "roi_w": roi_w,
-            "roi_h": roi_h,
+            "roi_w": int(self.var_roi_w.get() or 200),
+            "roi_h": int(self.var_roi_h.get() or 200),
 
             "h_flip": self.var_do_h_flip.get(),
             "v_flip": self.var_do_v_flip.get(),
@@ -535,6 +517,25 @@ class databender:
 
             "compression_amount": self.var_jpeg_compression_amount.get()
         }
+
+    def process(self, save=False):
+        if self.btn_save.cget("text") == "Stop":
+            self.stop_processing = True
+            return
+
+        if not self.image_path:
+            messagebox.showwarning("Notice", "Please upload a file first!")
+            return
+ 
+        try:
+            config = self.build_config()
+        except (ValueError, tk.TclError):
+            messagebox.showerror("Error", "Please enter valid numbers in all fields!")
+            return
+
+        if config["min_block_size"] > config["max_block_size"]:
+            messagebox.showerror("Error", "Min Size cannot be larger than Max Size!")
+            return
 
         ext = os.path.splitext(self.image_path)[1].lower()
         is_video = ext in self.video_exts
