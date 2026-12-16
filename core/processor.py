@@ -9,8 +9,8 @@ def apply_effects(data, config):
 
     # cutting the ROI
     if roi_mode in ["inside", "outside"]:
-        rx = config.get("roi_x", 0)
-        ry = config.get("roi_y", 0)
+        rx = max(0, min(config.get("roi_x", 0), img_w - 1))
+        ry = max(0, min(config.get("roi_y", 0), img_h - 1))
         rw = config.get("roi_w", img_w)
         rh = config.get("roi_h", img_h)
 

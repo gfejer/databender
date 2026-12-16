@@ -65,8 +65,8 @@ def parse_arguments():
     if not args.do_shift and (args.probability is not None or args.shift is not None):
         parser.error("The -p/--probability and -x/--shift arguments require --do-shift")
 
-    if args.num > 0 and args.min_size >= args.max_size:
-        parser.error("--max-size must be larger than --min-size")
+    if args.num > 0 and (args.max_size < 1 or args.min_size > args.max_size):
+        parser.error("--max-size must be at least 1 and not smaller than --min-size")
 
     if not 0 <= args.pixelate <= 100:
         parser.error("--pixelate must be between 0 and 100")

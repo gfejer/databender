@@ -35,6 +35,9 @@ def color_offset(data, offset):
 
 def row_shifting(data, probability, max_shift):
     # row shifting
+    if max_shift <= 0:
+        return data
+
     height = data.shape[0]
     for i in range(height):
         if np.random.rand() < probability:
@@ -79,10 +82,11 @@ def warp(data, mode, val):
     # warping
     height = data.shape[0]
     val = float(val)
+    divisor = (21 - val) or 1 # 21 would divide by zero
 
     for i in range(height):
         if mode == "normal":
-            data[i] = np.roll(data[i], int(i/(21 - val)), axis=0)
+            data[i] = np.roll(data[i], int(i/divisor), axis=0)
         elif mode == "sin":
             data[i] = np.roll(data[i], int(val * np.sin(i / 10.0)), axis=0)
         else: 
@@ -98,13 +102,16 @@ def block_displacement(data, num_blocks, min_block_size, max_block_size, shift_a
 
     # to avoid the block being bigger than the image
     safe_max_size = min(max_block_size, width - 1, height - 1)
+    if safe_max_size < 1:
+        return data
+    safe_min_size = max(1, min(min_block_size, safe_max_size))
 
     if fixed_mode:
         np.random.seed(24)
 
     for i in range(num_blocks):
-        bw = np.random.randint(min_block_size, safe_max_size)
-        bh = np.random.randint(min_block_size, safe_max_size)
+        bw = np.random.randint(safe_min_size, safe_max_size + 1)
+        bh = np.random.randint(safe_min_size, safe_max_size + 1)
 
         src_x = np.random.randint(0, width - bw)
         src_y = np.random.randint(0, height - bh)
