@@ -433,35 +433,32 @@ class databender:
         self.btn_save.configure(text="Stop", fg_color="red", hover_color="#8B1A1A")
 
         frame_count = 0
-        for frame in reader:
-            if self.stop_processing:
-                self.btn_save.configure(state="disabled")
-                break
-            else:
-                frame_count += 1
-                
-                data = np.array(frame, dtype=np.int32)
-                data = apply_effects(data, config)
-                
-                final_data = (data % 256).astype(np.uint8)
-                writer.append_data(final_data)
-
-                if total_frames > 0:
-                    progress = min((frame_count / total_frames), 1.0)
-                    self.progress_bar.set(progress)
-                    self.lbl_status.configure(text=f"Rendering video... {frame_count} / {total_frames} frames")
+        try:
+            for frame in reader:
+                if self.stop_processing:
+                    self.btn_save.configure(state="disabled")
+                    break
                 else:
-                    self.lbl_status.configure(text=f"Rendering video... {frame_count} frames") 
-            self.root.update()
+                    frame_count += 1
+                    
+                    data = np.array(frame, dtype=np.int32)
+                    data = apply_effects(data, config)
+                    
+                    final_data = (data % 256).astype(np.uint8)
+                    writer.append_data(final_data)
 
-        reader.close()
-        writer.close()
-            
-        self.progress_bar.pack_forget()
-        self.lbl_status.configure(text="")
-        self.btn_preview.configure(state="normal")
-        self.btn_save.configure(text="Save as", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
-        self.progress_var.set(0)
+                    if total_frames > 0:
+                        progress = min((frame_count / total_frames), 1.0)
+                        self.progress_bar.set(progress)
+                        self.lbl_status.configure(text=f"Rendering video... {frame_count} / {total_frames} frames")
+                    else:
+                        self.lbl_status.configure(text=f"Rendering video... {frame_count} frames") 
+                self.root.update()
+        finally:
+            reader.close()
+            writer.close()
+
+        self.reset_controls()
 
         if self.stop_processing:
             try:
@@ -471,6 +468,13 @@ class databender:
             messagebox.showinfo("Stopped", f"Video rendering stopped.")
         else:
             messagebox.showinfo("Success", f"Video successfully saved:\n{save_path}")
+
+    def reset_controls(self):
+        self.progress_bar.pack_forget()
+        self.lbl_status.configure(text="")
+        self.btn_preview.configure(state="normal")
+        self.btn_save.configure(text="Save as...", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
+        self.progress_var.set(0)
 
     def process(self, save=False):
         if self.btn_save.cget("text") == "Stop":
@@ -591,10 +595,7 @@ class databender:
                     imgout.show()
 
         except Exception as e:
-            self.lbl_status.configure(text="")
-            self.progress_bar.pack_forget()
-            self.btn_preview.configure(state="normal")
-            self.btn_save.configure(state="normal")
+            self.reset_controls()
             messagebox.showerror("Error", f"An error occurred:\n{str(e)}")
 
 if __name__ == "__main__":
