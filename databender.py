@@ -426,7 +426,7 @@ class databender:
             total_frames = int(meta.get("duration", 0) * fps) 
             if total_frames <= 0: total_frames = 100 
 
-        writer = imageio.get_writer(save_path, fps=fps, codec="libx264", macro_block_size=None)
+        writer = imageio.get_writer(save_path, fps=fps, codec="libx264", macro_block_size=2)
 
         self.progress_bar.pack(fill="x", expand=True, pady=5)
         self.btn_preview.configure(state="disabled")

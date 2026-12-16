@@ -148,7 +148,7 @@ def process_video(input_path, output_path, config):
         total_frames = int(meta.get("duration", 0) * fps) # if imageio can't count frames (missing from header)
         if total_frames <= 0: total_frames = 100 # if the duration is missing from meta 
 
-    writer = imageio.get_writer(output_path, fps=fps, codec="libx264", macro_block_size=None)
+    writer = imageio.get_writer(output_path, fps=fps, codec="libx264", macro_block_size=2)
 
     frame_count = 0
         
