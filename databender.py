@@ -17,6 +17,7 @@ import ssl
 import certifi
 
 import webbrowser
+import re
 import threading
 import queue
 
@@ -355,6 +356,11 @@ class databender:
         except Exception as e:
             self.update_queue.put({"status": "error", "message": str(e)})
 
+    @staticmethod
+    def version_numbers(version):
+        # "v1.3.10" -> (1, 3, 10), so 1.3.10 counts as newer than 1.3.9
+        return tuple(int(n) for n in re.findall(r"\d+", version))
+
     def process_update_queue(self):
         try:
             result = self.update_queue.get_nowait()
@@ -365,7 +371,7 @@ class databender:
                 latest_version = result["version"]
                 release_url = result["url"]
                 
-                if latest_version > self.version:
+                if self.version_numbers(latest_version) > self.version_numbers(self.version):
                     msg = f"A new version is available! ({latest_version})\n\nYou are currently using {self.version}.\nWould you like to download the update?"
                     if messagebox.askyesno("Update Available", msg):
                         webbrowser.open(release_url)
