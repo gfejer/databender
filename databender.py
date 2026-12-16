@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox
 
 # for image and array processing
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 # for processing video
 import os
@@ -400,7 +400,7 @@ class databender:
                     reader.close()
                 else:
                     with Image.open(filepath) as img:
-                        w, h = img.size
+                        w, h = ImageOps.exif_transpose(img).size
                 
                 self.var_info_x.set(f"X: {w}")
                 self.var_info_y.set(f"Y: {h}")
@@ -574,7 +574,7 @@ class databender:
 
                 imgin = Image.open(self.image_path)
                 imgin.load()
-                data = np.asarray(imgin.convert("RGB"), dtype="int32")
+                data = np.asarray(ImageOps.exif_transpose(imgin).convert("RGB"), dtype="int32")
 
                 data = apply_effects(data, config)
 

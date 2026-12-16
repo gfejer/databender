@@ -1,6 +1,7 @@
 import argparse
 import os
 import imageio
+from PIL import ImageOps
 
 from core.filters import *
 from core.processor import apply_effects
@@ -220,7 +221,7 @@ def main():
                 # image to numpy array
                 imgin = Image.open(file_path)
                 imgin.load()
-                data = np.asarray(imgin.convert("RGB"), dtype="int32")
+                data = np.asarray(ImageOps.exif_transpose(imgin).convert("RGB"), dtype="int32")
 
                 data = apply_effects(data, config)
 
