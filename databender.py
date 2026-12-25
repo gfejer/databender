@@ -570,7 +570,7 @@ class databender:
 
                 imgin = Image.open(self.image_path)
                 imgin.load()
-                data = np.asarray(imgin, dtype="int32")
+                data = np.asarray(imgin.convert("RGB"), dtype="int32")
 
                 data = apply_effects(data, config)
 
