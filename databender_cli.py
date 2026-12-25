@@ -43,6 +43,19 @@ def parse_arguments():
     warp_group = parser.add_argument_group("Warping")
     warp_group.add_argument("--warp", nargs=2, help="Warping mode (options: normal, sin) and intensity (for normal mode 1-20).", metavar=("MODE", "VAL"))
 
+    flip_group = parser.add_argument_group("Flipping")
+    flip_group.add_argument("--h-flip", action="store_true", help="Flip the image/video horizontally.")
+    flip_group.add_argument("--v-flip", action="store_true", help="Flip the image/video vertically.")
+
+    pixelation_group = parser.add_argument_group("Pixelation")
+    pixelation_group.add_argument("--pixelate", type=int, default=0, help="Strength of the pixelation. (0-100) (Default: 0)", metavar="AMOUNT")
+
+    xor_group = parser.add_argument_group("XOR Glitch")
+    xor_group.add_argument("--xor", type=int, default=0, help="Applies a bitwise XOR with this value to the pixel data. (0-255) (Default: 0)", metavar="VALUE")
+
+    compression_group = parser.add_argument_group("JPEG Compression Glitch")
+    compression_group.add_argument("--jpeg", type=int, default=0, help="Strength of the JPEG compression artifacts. (0-100) (Default: 0)", metavar="AMOUNT")
+
     parser.add_argument("-o", "--out-dir", type=str, required=False, help="Output directory to save files. If omitted, images/video will just be displayed.", metavar="DIR")
 
     args = parser.parse_args()
@@ -53,6 +66,15 @@ def parse_arguments():
 
     if args.num > 0 and args.min_size >= args.max_size:
         parser.error("--max-size must be larger than --min-size")
+
+    if not 0 <= args.pixelate <= 100:
+        parser.error("--pixelate must be between 0 and 100")
+
+    if not 0 <= args.xor <= 255:
+        parser.error("--xor must be between 0 and 255")
+
+    if not 0 <= args.jpeg <= 100:
+        parser.error("--jpeg must be between 0 and 100")
 
     if args.probability is None:
         args.probability = 0.2
@@ -83,7 +105,16 @@ def build_config(args):
         "min_block_size": args.min_size, 
         "max_block_size": args.max_size,
         "shift_amount": args.max_shift,
-        "fixed_mode": args.fix
+        "fixed_mode": args.fix,
+
+        "h_flip": args.h_flip,
+        "v_flip": args.v_flip,
+
+        "pixelation_amount": args.pixelate,
+
+        "xor_glitch_value": args.xor,
+
+        "compression_amount": args.jpeg
     }
 
     # ROI
