@@ -51,6 +51,9 @@ def parse_arguments():
     if not args.do_shift and (args.probability is not None or args.shift is not None):
         parser.error("The -p/--probability and -x/--shift arguments require --do-shift")
 
+    if args.num > 0 and args.min_size >= args.max_size:
+        parser.error("--max-size must be larger than --min-size")
+
     if args.probability is None:
         args.probability = 0.2
 
@@ -75,6 +78,7 @@ def build_config(args):
 
         "sort_mode": args.sort,
 
+        "do_blocks": args.num > 0,
         "num_blocks": args.num,
         "min_block_size": args.min_size, 
         "max_block_size": args.max_size,
