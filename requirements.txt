@@ -1,6 +1,6 @@
 numpy
 Pillow
 imageio
-imageio-ffmpeg
+imageio-ffmpeg==0.6.0
 certifi
-customtkinter
+customtkinter==5.2.2
