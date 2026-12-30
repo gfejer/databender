@@ -1,6 +1,7 @@
 import argparse
 import os
 import imageio
+from PIL import ImageOps
 
 from core.filters import *
 from core.processor import apply_effects
@@ -64,8 +65,8 @@ def parse_arguments():
     if not args.do_shift and (args.probability is not None or args.shift is not None):
         parser.error("The -p/--probability and -x/--shift arguments require --do-shift")
 
-    if args.num > 0 and args.min_size >= args.max_size:
-        parser.error("--max-size must be larger than --min-size")
+    if args.num > 0 and (args.max_size < 1 or args.min_size > args.max_size):
+        parser.error("--max-size must be at least 1 and not smaller than --min-size")
 
     if not 0 <= args.pixelate <= 100:
         parser.error("--pixelate must be between 0 and 100")
@@ -148,7 +149,7 @@ def process_video(input_path, output_path, config):
         total_frames = int(meta.get("duration", 0) * fps) # if imageio can't count frames (missing from header)
         if total_frames <= 0: total_frames = 100 # if the duration is missing from meta 
 
-    writer = imageio.get_writer(output_path, fps=fps, codec="libx264", macro_block_size=None)
+    writer = imageio.get_writer(output_path, fps=fps, codec="libx264", macro_block_size=2)
 
     frame_count = 0
         
@@ -220,7 +221,7 @@ def main():
                 # image to numpy array
                 imgin = Image.open(file_path)
                 imgin.load()
-                data = np.asarray(imgin.convert("RGB"), dtype="int32")
+                data = np.asarray(ImageOps.exif_transpose(imgin).convert("RGB"), dtype="int32")
 
                 data = apply_effects(data, config)
 

@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox
 
 # for image and array processing
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 # for processing video
 import os
@@ -17,6 +17,7 @@ import ssl
 import certifi
 
 import webbrowser
+import re
 import threading
 import queue
 
@@ -355,6 +356,11 @@ class databender:
         except Exception as e:
             self.update_queue.put({"status": "error", "message": str(e)})
 
+    @staticmethod
+    def version_numbers(version):
+        # "v1.3.10" -> (1, 3, 10), so 1.3.10 counts as newer than 1.3.9
+        return tuple(int(n) for n in re.findall(r"\d+", version))
+
     def process_update_queue(self):
         try:
             result = self.update_queue.get_nowait()
@@ -365,7 +371,7 @@ class databender:
                 latest_version = result["version"]
                 release_url = result["url"]
                 
-                if latest_version > self.version:
+                if self.version_numbers(latest_version) > self.version_numbers(self.version):
                     msg = f"A new version is available! ({latest_version})\n\nYou are currently using {self.version}.\nWould you like to download the update?"
                     if messagebox.askyesno("Update Available", msg):
                         webbrowser.open(release_url)
@@ -400,7 +406,7 @@ class databender:
                     reader.close()
                 else:
                     with Image.open(filepath) as img:
-                        w, h = img.size
+                        w, h = ImageOps.exif_transpose(img).size
                 
                 self.var_info_x.set(f"X: {w}")
                 self.var_info_y.set(f"Y: {h}")
@@ -426,42 +432,39 @@ class databender:
             total_frames = int(meta.get("duration", 0) * fps) 
             if total_frames <= 0: total_frames = 100 
 
-        writer = imageio.get_writer(save_path, fps=fps, codec="libx264", macro_block_size=None)
+        writer = imageio.get_writer(save_path, fps=fps, codec="libx264", macro_block_size=2)
 
         self.progress_bar.pack(fill="x", expand=True, pady=5)
         self.btn_preview.configure(state="disabled")
         self.btn_save.configure(text="Stop", fg_color="red", hover_color="#8B1A1A")
 
         frame_count = 0
-        for frame in reader:
-            if self.stop_processing:
-                self.btn_save.configure(state="disabled")
-                break
-            else:
-                frame_count += 1
-                
-                data = np.array(frame, dtype=np.int32)
-                data = apply_effects(data, config)
-                
-                final_data = (data % 256).astype(np.uint8)
-                writer.append_data(final_data)
-
-                if total_frames > 0:
-                    progress = min((frame_count / total_frames), 1.0)
-                    self.progress_bar.set(progress)
-                    self.lbl_status.configure(text=f"Rendering video... {frame_count} / {total_frames} frames")
+        try:
+            for frame in reader:
+                if self.stop_processing:
+                    self.btn_save.configure(state="disabled")
+                    break
                 else:
-                    self.lbl_status.configure(text=f"Rendering video... {frame_count} frames") 
-            self.root.update()
+                    frame_count += 1
+                    
+                    data = np.array(frame, dtype=np.int32)
+                    data = apply_effects(data, config)
+                    
+                    final_data = (data % 256).astype(np.uint8)
+                    writer.append_data(final_data)
 
-        reader.close()
-        writer.close()
-            
-        self.progress_bar.pack_forget()
-        self.lbl_status.configure(text="")
-        self.btn_preview.configure(state="normal")
-        self.btn_save.configure(text="Save as", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
-        self.progress_var.set(0)
+                    if total_frames > 0:
+                        progress = min((frame_count / total_frames), 1.0)
+                        self.progress_bar.set(progress)
+                        self.lbl_status.configure(text=f"Rendering video... {frame_count} / {total_frames} frames")
+                    else:
+                        self.lbl_status.configure(text=f"Rendering video... {frame_count} frames") 
+                self.root.update()
+        finally:
+            reader.close()
+            writer.close()
+
+        self.reset_controls()
 
         if self.stop_processing:
             try:
@@ -472,31 +475,20 @@ class databender:
         else:
             messagebox.showinfo("Success", f"Video successfully saved:\n{save_path}")
 
-    def process(self, save=False):
-        if self.btn_save.cget("text") == "Stop":
-            self.stop_processing = True
-            return
+    def reset_controls(self):
+        self.progress_bar.pack_forget()
+        self.lbl_status.configure(text="")
+        self.btn_preview.configure(state="normal")
+        self.btn_save.configure(text="Save as...", fg_color=ctk.ThemeManager.theme["CTkButton"]["fg_color"], hover_color=ctk.ThemeManager.theme["CTkButton"]["hover_color"], state="normal")
+        self.progress_var.set(0)
 
-        if not self.image_path:
-            messagebox.showwarning("Notice", "Please upload a file first!")
-            return
- 
-        if self.var_min_block_size.get() > self.var_max_block_size.get():
-            messagebox.showerror("Error", "Min Size cannot be larger than Max Size!")
-            return
-
-        try:
-            roi_w = int(self.var_roi_w.get()) if self.var_roi_w.get() else 200
-            roi_h = int(self.var_roi_h.get()) if self.var_roi_h.get() else 200
-        except ValueError:
-            roi_w, ad_h = 200, 200
-
-        config = {
+    def build_config(self):
+        return {
             "roi_mode": self.var_roi_mode.get(),
             "roi_x": self.var_roi_x.get(),
             "roi_y": self.var_roi_y.get(),
-            "roi_w": roi_w,
-            "roi_h": roi_h,
+            "roi_w": int(self.var_roi_w.get() or 200),
+            "roi_h": int(self.var_roi_h.get() or 200),
 
             "h_flip": self.var_do_h_flip.get(),
             "v_flip": self.var_do_v_flip.get(),
@@ -531,6 +523,25 @@ class databender:
 
             "compression_amount": self.var_jpeg_compression_amount.get()
         }
+
+    def process(self, save=False):
+        if self.btn_save.cget("text") == "Stop":
+            self.stop_processing = True
+            return
+
+        if not self.image_path:
+            messagebox.showwarning("Notice", "Please upload a file first!")
+            return
+ 
+        try:
+            config = self.build_config()
+        except (ValueError, tk.TclError):
+            messagebox.showerror("Error", "Please enter valid numbers in all fields!")
+            return
+
+        if config["min_block_size"] > config["max_block_size"]:
+            messagebox.showerror("Error", "Min Size cannot be larger than Max Size!")
+            return
 
         ext = os.path.splitext(self.image_path)[1].lower()
         is_video = ext in self.video_exts
@@ -570,7 +581,7 @@ class databender:
 
                 imgin = Image.open(self.image_path)
                 imgin.load()
-                data = np.asarray(imgin.convert("RGB"), dtype="int32")
+                data = np.asarray(ImageOps.exif_transpose(imgin).convert("RGB"), dtype="int32")
 
                 data = apply_effects(data, config)
 
@@ -591,10 +602,7 @@ class databender:
                     imgout.show()
 
         except Exception as e:
-            self.lbl_status.configure(text="")
-            self.progress_bar.pack_forget()
-            self.btn_preview.configure(state="normal")
-            self.btn_save.configure(state="normal")
+            self.reset_controls()
             messagebox.showerror("Error", f"An error occurred:\n{str(e)}")
 
 if __name__ == "__main__":
